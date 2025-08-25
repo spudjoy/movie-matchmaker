@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>🎬 Movie Matchmaker</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#14161E; --card:#1F2430; --muted:#A9B3C7; --text:#F0F4F8;
+    --accent:#8EA2FF; --yes:#1DBA80; --no:#E24F5E; --border:#323A49;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;}
+  .wrap{max-width:1100px;margin:28px auto;padding:0 16px}
+  .grid{display:grid;gap:16px}
+  .grid-2{grid-template-columns:1fr 1fr}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+  .card h3{margin:0 0 10px;font-weight:700;color:var(--muted);font-size:14px;letter-spacing:.2px}
+  textarea{width:100%;min-height:150px;border-radius:12px;border:1px solid var(--border);background:#0e1016;color:var(--text);padding:12px;font-family:ui-monospace,Consolas,monospace}
+  .btn{appearance:none;border:0;border-radius:12px;padding:12px 16px;font-weight:700;cursor:pointer}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .btn-primary{background:var(--accent);color:#0b0d14}
+  .btn-yes{background:var(--yes);color:#0b0d14}
+  .btn-no{background:var(--no);color:#0b0d14}
+  .btn-ghost{background:transparent;color:var(--text);border:1px solid var(--border)}
+  .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .pill{display:inline-flex;gap:6px;align-items:center;background:#0e1016;border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:999px;font-size:12px}
+  .list{min-height:44px;border:1px dashed var(--border);border-radius:12px;padding:8px;display:flex;flex-wrap:wrap;gap:8px}
+  label small{color:var(--muted)}
+  .hidden{display:none}
+  .title{font-size:24px;font-weight:800;margin:6px 0 2px}
+  .sub{color:var(--muted);font-weight:600;font-size:13px}
+  .section{margin-top:18px}
+  .progress{font-family:ui-monospace,Consolas,monospace;color:var(--accent)}
+  table{width:100%;border-collapse:collapse;background:#0e1016;border-radius:12px;overflow:hidden;border:1px solid var(--border)}
+  th,td{padding:10px 12px;border-bottom:1px solid var(--border);font-size:14px}
+  th{color:var(--muted);text-align:left;background:rgba(255,255,255,0.02)}
+  tr:hover{background:rgba(255,255,255,0.03);cursor:pointer}
+  .right{justify-content:flex-end}
+  canvas{background:#0e1016;border:1px solid var(--border);border-radius:12px}
+  .footer{display:flex;gap:12px;justify-content:flex-end}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- SETUP -->
+    <div id="setup" class="grid grid-2">
+      <div class="card">
+        <h3>1) Add Movies</h3>
+        <label class="sub">Paste titles (comma or new line)</label>
+        <textarea id="moviesInput">Barbie
+Mad Max: Fury Road
+Spider-Man: Across the Spider-Verse</textarea>
+        <div class="row section">
+          <button id="addMovies" class="btn btn-primary">Add Movies</button>
+          <label class="row sub"><input id="shuffleMovies" type="checkbox" checked style="accent-color:var(--accent);margin-right:6px;">Shuffle</label>
+        </div>
+        <div id="moviePills" class="list section"></div>
+      </div>
+
+      <div class="card">
+        <h3>2) Add Participants</h3>
+        <label class="sub">Paste names (comma / ; or new line)</label>
+        <textarea id="peopleInput">Alice
+Bob
+Charlie</textarea>
+        <div class="row section">
+          <button id="addPeople" class="btn btn-primary">Add Participants</button>
+        </div>
+        <div id="peoplePills" class="list section"></div>
+      </div>
+
+      <div class="card" style="grid-column:1/-1">
+        <div class="row">
+          <button id="startBtn" class="btn btn-yes" disabled>Start Voting ▶</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VOTE -->
+    <div id="vote" class="hidden grid" style="grid-template-columns:280px 1fr;gap:16px">
+      <div class="card">
+        <h3>Participants</h3>
+        <div class="sub" id="whoLabel">Current: —</div>
+        <div id="whoList" class="list section"></div>
+        <div class="sub">Hotkeys: Y = Yes, N = No</div>
+      </div>
+      <div class="card">
+        <div class="sub" id="headerLbl">Participant 0/0</div>
+        <div class="title" id="movieTitle">—</div>
+        <div class="row section">
+          <button id="yesBtn" class="btn btn-yes" style="flex:1;font-size:18px">❤️ YES</button>
+          <button id="noBtn" class="btn btn-no" style="flex:1;font-size:18px">❌ NO</button>
+        </div>
+        <div class="row section">
+          <div class="progress" id="movieProg">[------------------------------] 0%</div>
+          <div class="progress" id="personProg" style="color:var(--muted)">[------------------------------] 0%</div>
+        </div>
+        <div class="section">
+          <table>
+            <thead><tr><th>Movie #</th><th>Your vote</th></tr></thead>
+            <tbody id="statusBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- RESULTS -->
+    <div id="results" class="hidden grid" style="grid-template-rows:auto 120px auto auto auto; gap:16px">
+      <div class="card"><h3>Results</h3></div>
+      <div class="card">
+        <h3>🎉 Movies everyone said YES to</h3>
+        <div id="unanimous" class="list"></div>
+      </div>
+      <div class="card">
+        <h3>Yes / No by Movie</h3>
+        <canvas id="chart" height="160"></canvas>
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr><th>#</th><th>Movie</th><th>Yes</th><th>No</th></tr></thead>
+          <tbody id="rankBody"></tbody>
+        </table>
+      </div>
+      <div class="footer">
+        <button id="csvBtn" class="btn btn-primary">Export CSV</button>
+        <button id="resetBtn" class="btn btn-ghost">Start Over</button>
+      </div>
+    </div>
+  </div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(() => {
+  // ---------- State ----------
+  const S = {
+    movies: [],              // array of strings
+    people: [],              // array of strings
+    votes: [],               // M x P (null, 1, 0)
+    currMovie: 0,
+    currPerson: 0,
+    rankOrder: [],           // order of movie indices in results
+    chart: null
+  };
+
+  // ---------- Helpers ----------
+  const byId = id => document.getElementById(id);
+  const progressBar = p => {
+    p = Math.max(0, Math.min(1, p));
+    const N = 30, k = Math.round(p*N);
+    return `[${'#'.repeat(k)}${'-'.repeat(N-k)}] ${(p*100).toFixed(0)}%`;
+  };
+  const uniquePush = (arr, str) => { const key=str.trim(); if(key && !arr.some(x=>x.toLowerCase()===key.toLowerCase())) arr.push(key); };
+  const tokenize = raw => raw.replace(/;/g,',').split(/\n|,/).map(s=>s.trim()).filter(Boolean);
+
+  const pills = (wrap, items, onRemove) => {
+    wrap.innerHTML = '';
+    items.forEach((t,i)=>{
+      const p = document.createElement('span');
+      p.className='pill';
+      p.textContent=t;
+      p.title='Click to remove';
+      p.onclick=()=>onRemove(i);
+      wrap.appendChild(p);
+    });
+  };
+
+  const enableStart = () => {
+    const hasMovies = S.movies.length || tokenize(byId('moviesInput').value).length;
+    const hasPeople = S.people.length || tokenize(byId('peopleInput').value).length;
+    byId('startBtn').disabled = !(hasMovies && hasPeople);
+  };
+
+  // ---------- Setup actions ----------
+  byId('addMovies').onclick = () => {
+    tokenize(byId('moviesInput').value).forEach(t => uniquePush(S.movies,t));
+    pills(byId('moviePills'), S.movies, i=>{S.movies.splice(i,1); pills(byId('moviePills'),S.movies,arguments.callee); enableStart();});
+    enableStart();
+  };
+  byId('addPeople').onclick = () => {
+    tokenize(byId('peopleInput').value).forEach(n => uniquePush(S.people,n));
+    pills(byId('peoplePills'), S.people, i=>{S.people.splice(i,1); pills(byId('peoplePills'),S.people,arguments.callee); enableStart();});
+    enableStart();
+  };
+  byId('moviesInput').addEventListener('input', enableStart);
+  byId('peopleInput').addEventListener('input', enableStart);
+
+  // ---------- Start voting ----------
+  byId('startBtn').onclick = () => {
+    if (!S.movies.length) tokenize(byId('moviesInput').value).forEach(t => uniquePush(S.movies,t));
+    if (!S.people.length) tokenize(byId('peopleInput').value).forEach(n => uniquePush(S.people,n));
+    if (!S.movies.length || !S.people.length) return;
+
+    if (byId('shuffleMovies').checked) S.movies.sort(()=>Math.random()-0.5);
+
+    // init votes
+    S.votes = Array.from({length:S.movies.length}, () => Array(S.people.length).fill(null));
+    S.currMovie = 0;
+    S.currPerson = 0;
+
+    // render participants list
+    const whoList = byId('whoList');
+    whoList.innerHTML='';
+    S.people.forEach((p,i)=>{
+      const el = document.createElement('span');
+      el.className='pill'; el.id=`who-${i}`; el.textContent=p;
+      whoList.appendChild(el);
+    });
+
+    // nav
+    byId('setup').classList.add('hidden');
+    byId('vote').classList.remove('hidden');
+    renderVote();
+  };
+
+  // ---------- Vote screen ----------
+  const renderVote = () => {
+    byId('headerLbl').textContent = `Participant ${S.currPerson+1} / ${S.people.length}`;
+    byId('whoLabel').textContent = `Current: ${S.people[S.currPerson]}`;
+    byId('movieTitle').textContent = S.movies[S.currMovie];
+
+    // highlight current person
+    S.people.forEach((_,i)=>{
+      const tag = byId(`who-${i}`);
+      if (!tag) return;
+      tag.style.outline = (i===S.currPerson) ? '2px solid var(--accent)' : '0';
+    });
+
+    // update per-person status table
+    const tb = byId('statusBody'); tb.innerHTML='';
+    for (let i=0;i<S.movies.length;i++){
+      const tr = document.createElement('tr');
+      const mine = S.votes[i][S.currPerson];
+      tr.innerHTML = `<td>${i+1}/${S.movies.length}</td><td>${mine===1?'Yes ✓':mine===0?'No ✕':'—'}</td>`;
+      tb.appendChild(tr);
+    }
+
+    byId('movieProg').textContent = progressBar(S.currMovie / S.movies.length);
+    byId('personProg').textContent = progressBar(S.currPerson / S.people.length);
+  };
+
+  const cast = (isYes) => {
+    S.votes[S.currMovie][S.currPerson] = isYes ? 1 : 0;
+    if (S.currMovie < S.movies.length-1){
+      S.currMovie++;
+      renderVote();
+    } else {
+      S.currMovie = 0;
+      if (S.currPerson < S.people.length-1){
+        S.currPerson++;
+        renderVote();
+      } else {
+        showResults();
+      }
+    }
+  };
+
+  byId('yesBtn').onclick = ()=>cast(true);
+  byId('noBtn').onclick  = ()=>cast(false);
+  window.addEventListener('keydown', e=>{
+    if (byId('vote').classList.contains('hidden')) return;
+    if (e.key.toLowerCase()==='y') cast(true);
+    if (e.key.toLowerCase()==='n') cast(false);
+  });
+
+  // ---------- Results ----------
+  const showResults = () => {
+    byId('vote').classList.add('hidden');
+    byId('results').classList.remove('hidden');
+
+    // unanimous
+    const uni = [];
+    for (let m=0;m<S.movies.length;m++){
+      if (S.votes[m].every(v=>v===1)) uni.push(S.movies[m]);
+    }
+    const uniWrap = byId('unanimous'); uniWrap.innerHTML='';
+    if (!uni.length){
+      const span=document.createElement('span'); span.className='pill'; span.textContent='(No unanimous picks) — see ranked list below';
+      uniWrap.appendChild(span);
+    } else {
+      uni.forEach(t=>{const s=document.createElement('span'); s.className='pill'; s.textContent=t; uniWrap.appendChild(s);});
+    }
+
+    // yes/no counts + ranking
+    const yes = S.votes.map(row => row.filter(v=>v===1).length);
+    const no  = S.votes.map(row => row.filter(v=>v===0).length);
+    const order = [...S.movies.keys()].sort((a,b)=>{
+      if (yes[b]!==yes[a]) return yes[b]-yes[a];
+      return no[a]-no[b];
+    });
+    S.rankOrder = order;
+
+    // table rows (clickable)
+    const rb = byId('rankBody'); rb.innerHTML='';
+    order.forEach((idx,rank)=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${rank+1}</td><td>${S.movies[idx]}</td><td>${yes[idx]}</td><td>${no[idx]}</td>`;
+      tr.onclick = () => showWhoVoted(idx);
+      rb.appendChild(tr);
+    });
+
+    // chart
+    const ctx = byId('chart').getContext('2d');
+    if (S.chart) S.chart.destroy();
+    const labels = order.map(i=>{
+      const t=S.movies[i]; return t.length>18? t.slice(0,18)+'…' : t;
+    });
+    S.chart = new Chart(ctx, {
+      type:'bar',
+      data:{
+        labels,
+        datasets:[
+          {label:'Yes', data: order.map(i=>yes[i])},
+          {label:'No',  data: order.map(i=>no[i])}
+        ]
+      },
+      options:{
+        responsive:true,
+        plugins:{
+          legend:{labels:{color:'#cfd8e3'}},
+          tooltip:{mode:'index',intersect:false}
+        },
+        scales:{
+          x:{ticks:{color:'#cfd8e3'}, grid:{color:'rgba(255,255,255,0.05)'}},
+          y:{ticks:{color:'#cfd8e3'}, grid:{color:'rgba(255,255,255,0.05)'}}
+        }
+      }
+    });
+  };
+
+  const showWhoVoted = (mIdx) => {
+    const row = S.votes[mIdx];
+    const yes = S.people.filter((_,j)=>row[j]===1);
+    const no  = S.people.filter((_,j)=>row[j]===0);
+    const maybe = S.people.filter((_,j)=>row[j]===null);
+    const msg =
+      `Movie: ${S.movies[mIdx]}\n\n`+
+      `YES (${yes.length}): ${yes.join(', ')||'(none)'}\n\n`+
+      `NO (${no.length}): ${no.join(', ')||'(none)'}\n\n`+
+      `No vote / Maybe (${maybe.length}): ${maybe.join(', ')||'(none)'}`
+    alert(msg);
+  };
+
+  // ---------- Export CSV ----------
+  byId('csvBtn').onclick = () => {
+    const rows = [];
+    rows.push(['Movie', ...S.people]);
+    for (let i=0;i<S.movies.length;i++){
+      rows.push([
+        S.movies[i],
+        ...S.votes[i].map(v => v===1?'Yes':v===0?'No':'')
+      ]);
+    }
+    const csv = rows.map(r=>r.map(cell=>{
+      const s=String(cell??'');
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g,'""')}"` : s;
+    }).join(',')).join('\n');
+
+    const blob = new Blob([csv],{type:'text/csv;charset=utf-8;'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'movie_votes.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  byId('resetBtn').onclick = () => location.reload();
+
+  // initial
+  enableStart();
+})();
+</script>
+</body>
+</html>
